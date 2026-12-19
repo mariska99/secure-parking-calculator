@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}Secure Parking Calculator{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <header class="navbar">
+    <a class="brand" href="{{ url_for('index') }}">
+      <span class="brand-badge">PARK-CALC</span>
+      <span>Secure Parking Fee Calculator</span>
+    </a>
+
+    {% if current_user %}
+    <nav class="nav-links">
+      <a class="nav-link" href="{{ url_for('dashboard') }}">Dashboard</a>
+      <a class="nav-link" href="{{ url_for('admin_panel') }}">
+        Admin Panel {% if current_role != 'ADMIN' %}(Terbatas){% endif %}
+      </a>
+      <span class="user-pill">
+        <span>{{ current_user }}</span>
+        <span class="role-badge {% if current_role == 'ADMIN' %}role-admin{% else %}role-user{% endif %}">
+          {{ current_role }}
+        </span>
+      </span>
+      <form method="POST" action="{{ url_for('logout') }}" style="display:inline;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <button type="submit" class="btn btn-secondary btn-sm">Logout</button>
+      </form>
+    </nav>
+    {% endif %}
+  </header>
+
+  <main class="container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+      <div class="flash-list">
+        {% for category, message in messages %}
+          <div class="flash flash-{{ category }}">{{ message }}</div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

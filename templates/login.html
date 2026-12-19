@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Login — Secure Parking Calculator{% endblock %}
+
+{% block content %}
+<div class="login-wrapper">
+  <div class="card">
+    <h2>Autentikasi Layanan Kalkulator Parkir</h2>
+    <p class="muted" style="margin-bottom: 1.1rem;">
+      Masuk menggunakan kredensial yang dikonfigurasi melalui environment variable
+      (tanpa password hard-code di source code).
+    </p>
+
+    <form method="POST" action="{{ url_for('login') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+
+      <div class="form-group">
+        <label for="username">Username</label>
+        <input id="username" name="username" type="text" required autocomplete="username" placeholder="Masukkan username" />
+      </div>
+
+      <div class="form-group">
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" required autocomplete="current-password" placeholder="Masukkan password" />
+      </div>
+
+      <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 0.35rem;">
+        Login ke Dashboard
+      </button>
+    </form>
+
+    <div style="margin-top: 1.2rem; padding-top: 0.9rem; border-top: 1px solid var(--border);">
+      <p class="muted">
+        <strong>Kontrol Keamanan Aktif:</strong> Password hashing (Werkzeug), RBAC (ADMIN &amp; USER),
+        Least Privilege, CSRF Token, Security Headers, dan Audit Logging.
+      </p>
+    </div>
+  </div>
+</div>
+{% endblock %}

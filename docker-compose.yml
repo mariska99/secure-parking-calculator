@@ -1,0 +1,12 @@
+services:
+  secure-calculator:
+    build: .
+    image: secure-calculator:latest
+    container_name: secure-calc-app
+    ports:
+      - "5002:5001"
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped

@@ -1,0 +1,226 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Secure Parking Calculator{% endblock %}
+
+{% block content %}
+<div class="stats-row">
+  <div class="card">
+    <div class="stat-label">Pengguna Aktif</div>
+    <div class="stat-value">{{ current_user }}</div>
+    <div class="muted">Role: {{ current_role }}</div>
+  </div>
+  <div class="card">
+    <div class="stat-label">Total Perhitungan Parkir</div>
+    <div class="stat-value">{{ total_calcs }}</div>
+    <div class="muted">Total Tagihan: {{ total_revenue }}</div>
+  </div>
+  <div class="card">
+    <div class="stat-label">Hak Akses (Least Privilege)</div>
+    <div class="stat-value" style="font-size: 1.1rem; margin-top: 0.5rem;">
+      {% if current_role == 'ADMIN' %}
+        CRUD + Admin Panel
+      {% else %}
+        Read / View + Simulator Preview
+      {% endif %}
+    </div>
+    <div class="muted">
+      {% if current_role == 'ADMIN' %}
+        Akses penuh hitung, simpan, ubah, hapus &amp; admin
+      {% else %}
+        Simpan/Ubah/Hapus &amp; /admin dibatasi (403)
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <!-- Panel Kalkulator Parkir -->
+  <section class="card">
+    <h2>Kalkulator Biaya Parkir</h2>
+    <p class="muted" style="margin-bottom: 0.85rem;">
+      Rumus: <strong>Lama Parkir (jam, dibulatkan ke atas) × Tarif/Jam</strong>
+      (Mobil Rp3.000, Motor Rp2.000, Truk Rp6.000).
+    </p>
+
+    <div class="calc-display">
+      <div id="previewDetail" class="calc-expr-preview">3 jam × Rp3.000 = Rp9.000</div>
+      <div id="previewTotal" class="calc-result-preview">Rp9.000</div>
+    </div>
+
+    <form method="POST" action="{{ url_for('create_calculation') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+
+      <div class="form-group">
+        <label for="plat_nomor">Plat Nomor Kendaraan</label>
+        <input id="plat_nomor" name="plat_nomor" type="text" required placeholder="Contoh: B 1234 XYZ" />
+      </div>
+
+      <div class="form-group">
+        <label for="jenis_kendaraan">Jenis Kendaraan</label>
+        <select id="jenis_kendaraan" name="jenis_kendaraan" onchange="syncRate()">
+          <option value="Mobil">Mobil (Rp3.000 / jam)</option>
+          <option value="Motor">Motor (Rp2.000 / jam)</option>
+          <option value="Truk">Truk (Rp6.000 / jam)</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="tarif_per_jam">Tarif per Jam (Rp)</label>
+        <input id="tarif_per_jam" name="tarif_per_jam" type="text" value="3000" />
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem;">
+        <div class="form-group">
+          <label for="jam_masuk">Jam Masuk</label>
+          <input id="jam_masuk" name="jam_masuk" type="text" value="08:00" placeholder="HH:MM" />
+        </div>
+        <div class="form-group">
+          <label for="jam_keluar">Jam Keluar</label>
+          <input id="jam_keluar" name="jam_keluar" type="text" value="11:00" placeholder="HH:MM" />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="lama_parkir">Atau Lama Parkir Manual (jam, opsional)</label>
+        <input id="lama_parkir" name="lama_parkir" type="text" placeholder="Kosongkan untuk hitung otomatis dari jam" />
+      </div>
+
+      <div class="form-group">
+        <label for="note">Catatan</label>
+        <input id="note" name="note" type="text" placeholder="Contoh: Parkir tamu / shift pagi" />
+      </div>
+
+      <div style="display: flex; gap: 0.6rem; flex-wrap: wrap;">
+        <button type="button" class="btn btn-secondary" onclick="previewParking()" style="flex: 1;">
+          Hitung Preview
+        </button>
+        {% if current_role == 'ADMIN' %}
+          <button type="submit" class="btn btn-primary" style="flex: 1;">
+            Hitung &amp; Simpan (DB)
+          </button>
+        {% else %}
+          <button type="submit" class="btn btn-danger" style="flex: 1;" title="Akan ditolak oleh RBAC (403)">
+            Uji Simpan (RBAC Deny)
+          </button>
+        {% endif %}
+      </div>
+    </form>
+  </section>
+
+  <!-- Panel Riwayat Perhitungan Parkir -->
+  <section class="card">
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 1rem;">
+      <h2 style="margin-bottom: 0;">Riwayat Perhitungan Parkir</h2>
+      <form method="GET" action="{{ url_for('dashboard') }}" style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+        <input type="text" name="q" value="{{ search_query }}" placeholder="Cari plat/catatan..." style="width: 180px;" />
+        <select name="jenis" style="width: 135px;">
+          <option value="">Semua Jenis</option>
+          <option value="Mobil" {% if vehicle_filter == 'Mobil' %}selected{% endif %}>Mobil</option>
+          <option value="Motor" {% if vehicle_filter == 'Motor' %}selected{% endif %}>Motor</option>
+          <option value="Truk" {% if vehicle_filter == 'Truk' %}selected{% endif %}>Truk</option>
+        </select>
+        <button type="submit" class="btn btn-secondary btn-sm">Filter</button>
+      </form>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Kendaraan &amp; Jam</th>
+            <th>Perhitungan Biaya</th>
+            <th>Catatan / User</th>
+            {% if current_role == 'ADMIN' %}
+            <th>Aksi (Admin)</th>
+            {% endif %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in calculations %}
+          <tr>
+            <td>#{{ row.id }}</td>
+            <td>
+              <div><strong>{{ row.plat_nomor }}</strong> ({{ row.jenis_kendaraan }})</div>
+              <div class="muted">{{ row.jam_masuk }} → {{ row.jam_keluar }}</div>
+            </td>
+            <td>
+              <div><span class="code-chip">{{ row.detail_hitungan }}</span></div>
+              <div style="margin-top: 0.3rem; font-weight: 700; color: var(--primary);">
+                {{ format_rupiah(row.total_biaya) }}
+              </div>
+            </td>
+            <td>
+              <div>{{ row.note or '-' }}</div>
+              <div class="muted" style="font-size: 0.78rem;">{{ row.created_by }} • {{ row.created_at }}</div>
+            </td>
+            {% if current_role == 'ADMIN' %}
+            <td>
+              <form method="POST" action="{{ url_for('update_calculation', calc_id=row.id) }}" style="display: flex; flex-direction: column; gap: 0.35rem; margin-bottom: 0.4rem;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                <input type="text" name="lama_parkir" value="{{ row.lama_parkir|int if row.lama_parkir == row.lama_parkir|int else row.lama_parkir }}" placeholder="Jam" style="padding: 0.3rem 0.45rem; font-size: 0.8rem;" />
+                <input type="text" name="note" value="{{ row.note }}" placeholder="Catatan" style="padding: 0.3rem 0.45rem; font-size: 0.8rem;" />
+                <button type="submit" class="btn btn-secondary btn-sm">Update</button>
+              </form>
+              <form method="POST" action="{{ url_for('delete_calculation', calc_id=row.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                <button type="submit" class="btn btn-danger btn-sm" style="width: 100%;">Hapus</button>
+              </form>
+            </td>
+            {% endif %}
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="{% if current_role == 'ADMIN' %}5{% else %}4{% endif %}" class="muted">
+              Belum ada data perhitungan parkir.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<script>
+  const csrfToken = "{{ csrf_token() }}";
+  const defaultRates = { Mobil: 3000, Motor: 2000, Truk: 6000 };
+
+  function syncRate() {
+    const vehicle = document.getElementById("jenis_kendaraan").value;
+    document.getElementById("tarif_per_jam").value = defaultRates[vehicle] || 3000;
+  }
+
+  async function previewParking() {
+    const payload = {
+      jenis_kendaraan: document.getElementById("jenis_kendaraan").value,
+      tarif_per_jam: document.getElementById("tarif_per_jam").value,
+      jam_masuk: document.getElementById("jam_masuk").value,
+      jam_keluar: document.getElementById("jam_keluar").value,
+      lama_parkir: document.getElementById("lama_parkir").value
+    };
+    const detailEl = document.getElementById("previewDetail");
+    const totalEl = document.getElementById("previewTotal");
+
+    try {
+      const res = await fetch("{{ url_for('preview_calculation') }}", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRF-Token": csrfToken
+        },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (data.ok) {
+        detailEl.textContent = data.jenis_kendaraan + ": " + data.detail_hitungan;
+        totalEl.textContent = data.total_biaya_formatted;
+      } else {
+        detailEl.textContent = "Input tidak valid";
+        totalEl.textContent = data.error;
+      }
+    } catch (err) {
+      totalEl.textContent = "Gagal memproses";
+    }
+  }
+</script>
+{% endblock %}

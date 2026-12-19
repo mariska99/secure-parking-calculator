@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}Admin Panel — Secure Calculator{% endblock %}
+
+{% block content %}
+<div class="stats-row">
+  <div class="card">
+    <div class="stat-label">Total Akun Terdaftar</div>
+    <div class="stat-value">{{ users|length }}</div>
+  </div>
+  <div class="card">
+    <div class="stat-label">Total Perhitungan</div>
+    <div class="stat-value">{{ total_calcs }}</div>
+  </div>
+  <div class="card">
+    <div class="stat-label">Akses Ditolak (403)</div>
+    <div class="stat-value" style="color: var(--warning);">{{ denied_count }}</div>
+  </div>
+  <div class="card">
+    <div class="stat-label">Login Gagal</div>
+    <div class="stat-value" style="color: var(--danger);">{{ failed_logins }}</div>
+  </div>
+</div>
+
+<div class="grid-2" style="margin-bottom: 1.5rem;">
+  <section class="card">
+    <h2>Tambah Pengguna Baru (RBAC)</h2>
+    <form method="POST" action="{{ url_for('admin_create_user') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <div class="form-group">
+        <label for="new_username">Username (alfanumerik, min 3)</label>
+        <input id="new_username" name="username" type="text" required minlength="3" maxlength="32" />
+      </div>
+      <div class="form-group">
+        <label for="new_password">Password (minimal 8 karakter)</label>
+        <input id="new_password" name="password" type="password" required minlength="8" />
+      </div>
+      <div class="form-group">
+        <label for="new_role">Role</label>
+        <select id="new_role" name="role">
+          <option value="USER">USER (View &amp; Preview Only)</option>
+          <option value="ADMIN">ADMIN (Full CRUD &amp; Admin)</option>
+        </select>
+      </div>
+      <button type="submit" class="btn btn-primary" style="width: 100%;">Buat Akun</button>
+    </form>
+
+    <hr style="border: none; border-top: 1px solid var(--border); margin: 1.25rem 0;" />
+
+    <h3>Manajemen Data</h3>
+    <form method="POST" action="{{ url_for('admin_clear_calculations') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <button type="submit" class="btn btn-danger" style="width: 100%;">
+        Kosongkan Seluruh Riwayat Perhitungan
+      </button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Daftar Akun &amp; Role</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Username</th>
+            <th>Role</th>
+            <th>Dibuat</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in users %}
+          <tr>
+            <td>#{{ u.id }}</td>
+            <td><strong>{{ u.username }}</strong></td>
+            <td>
+              <span class="role-badge {% if u.role == 'ADMIN' %}role-admin{% else %}role-user{% endif %}">
+                {{ u.role }}
+              </span>
+            </td>
+            <td class="muted">{{ u.created_at }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<section class="card">
+  <h2>Security Audit Log (Monitoring &amp; Verification — Zero Trust)</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Waktu</th>
+          <th>User</th>
+          <th>Role</th>
+          <th>Aksi</th>
+          <th>Target</th>
+          <th>Status</th>
+          <th>Detail</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in audit_logs %}
+        <tr>
+          <td class="muted" style="white-space: nowrap;">{{ log.created_at }}</td>
+          <td>{{ log.username }}</td>
+          <td><span class="code-chip">{{ log.role }}</span></td>
+          <td>{{ log.action }}</td>
+          <td><code>{{ log.target }}</code></td>
+          <td>
+            <span class="{% if log.status == 'SUCCESS' %}status-ok{% else %}status-denied{% endif %}">
+              {{ log.status }}
+            </span>
+          </td>
+          <td class="muted">{{ log.detail }}</td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="7" class="muted">Belum ada log keamanan tercatat.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

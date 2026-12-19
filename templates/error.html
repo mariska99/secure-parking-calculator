@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} — Secure Calculator{% endblock %}
+
+{% block content %}
+<div class="error-wrapper">
+  <div class="card">
+    <h2 style="color: var(--danger); font-size: 1.45rem;">{{ title }}</h2>
+    <p style="margin: 0.9rem 0 1.4rem;">{{ message }}</p>
+    <a href="{{ url_for('dashboard') }}" class="btn btn-primary">Kembali ke Dashboard</a>
+  </div>
+</div>
+{% endblock %}
